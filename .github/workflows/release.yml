@@ -5,15 +5,15 @@ on:
     tags:
       - 'v*'
 
-permissions:
-  contents: write
-
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   release:
+    permissions:
+      contents: write
+      id-token: write
     runs-on: ubuntu-24.04
     # 负向测试会运行 scripts/*.py；不写字节码缓存，避免 __pycache__ 混进打包与 npm 包
     env:
@@ -26,7 +26,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Privacy scan
         run: python3 scripts/ci_privacy_scan.py
@@ -113,16 +112,13 @@ jobs:
           generate_release_notes: true
 
       # Publish installer package to npm (keeps npm in sync with the tag).
-      # Requires repository secret NPM_TOKEN (granular token, write on @topmindspace).
-      # Fail loudly when the secret is not configured: publishing the GitHub
-      # Release while silently skipping npm would leave a green-but-incomplete release.
+      # npm Trusted Publisher: topmindspace/topmind-writing-skills, release.yml (publish only).
+      - name: Install npm CLI for trusted publishing
+        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
+
       - name: Publish to npm (idempotent)
         run: |
           set -euo pipefail
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-            echo "NPM_TOKEN not configured — refusing to publish an npm-less release." >&2
-            exit 1
-          fi
           VERSION="$(node -p "require('./package.json').version")"
           PKG="@topmindspace/topmind-writing-skills"
           echo "Checking whether ${PKG}@${VERSION} is already on the registry..."
@@ -164,8 +160,6 @@ jobs:
           fi
           echo "npm publish failed with exit ${rc} (not an already-published conflict)." >&2
           exit "$rc"
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       # Keep only the 2 most recent GitHub Releases (API delete only).
       # Policy: 定期清理历史 Releases，最多保留 2 个最近版本；git tags 保留不删。

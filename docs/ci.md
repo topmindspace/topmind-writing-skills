@@ -45,7 +45,7 @@ npm run check && npm run audit && npm run privacy
 
 Release 的 publish 步骤：
 
-1. 无 `NPM_TOKEN` → **显式失败**（拒绝发无 npm 包的 Release）
+1. 安装支持 Trusted Publishing 的 npm CLI，发布时由 GitHub Actions 提供 OIDC 凭证
 2. 该版本已在 npm 上 → 跳过发布，视为成功（同一 tag 重跑不会失败）
 3. `npm publish` 报 E409 / 版本冲突 → 再查一次 registry：版本已可见算成功；不可见则失败，提示先 bump 版本再打新 tag
 4. 其它错误 → 失败

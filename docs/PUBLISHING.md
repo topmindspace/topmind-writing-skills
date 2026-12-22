@@ -88,7 +88,7 @@ CI/Release 细节见 [`docs/ci.md`](./ci.md)。
    - **tag ↔ `package.json` 交叉校验**：`vX.Y.Z` 必须等于根 `package.json` 的 `version`，不一致直接失败
      （tag 号是安装器版本 ≠ 任何技能版本，见上文版本策略）。
    - 门禁 → 技能 zip → GitHub Release。
-   - `npm publish`：先查 registry，版本已存在则跳过；**`NPM_TOKEN` 缺失 → 显式失败**（拒绝发无 npm 包的 Release）；
+   - `npm publish`：先查 registry，版本已存在则跳过；新版本通过 OIDC 发布，认证失败时检查 npm 绑定；
      publish 报 E409 / 版本冲突时再查一次 registry：已可见算成功，不可见则**失败**（打 tag 前没 bump 版本；禁止复用 tag 号）。
    - prune Releases（留最近 2 个；git tags 保留不删）。
 6. 验证：`npm view @topmindspace/topmind-writing-skills version`
@@ -99,7 +99,9 @@ CI/Release 细节见 [`docs/ci.md`](./ci.md)。
 npm publish --access public --registry https://registry.npmjs.org/
 ```
 
-Secret **`NPM_TOKEN`**（granular，scope `@topmindspace` 写权限）配置在 GitHub Actions；缺失则 Release 显式失败（静默跳过会产生"绿但没发包"的 Release，已改为显式失败）。
+GitHub Actions 自动发布使用 OIDC。在 npm 包的 Trusted Publisher 中选择 GitHub Actions，绑定 `topmindspace/topmind-writing-skills` 的 `release.yml`，Environment 留空，仅授权 `npm publish`。
+
+手动工作流 `deprecate-npm-2x.yml` 仍需有效的 `NPM_TOKEN` 执行 `npm deprecate`，该操作不在发布授权范围内。
 
 ## 命名
 
@@ -148,7 +150,7 @@ npm run privacy
 | `ENEEDAUTH` / `403` 2FA | `npm login --registry https://registry.npmjs.org/`，granular token 或 `--otp` |
 | `403` cannot publish over version | 已存在 → bump |
 | Public 但 registry 404 | 索引延迟 / 指定官方 registry；publish 只用 `registry.npmjs.org` |
-| tag 后 npm 未发 | 查 Actions 与 `NPM_TOKEN` |
+| tag 后 npm 未发 | 查 Actions 日志与 npm Trusted Publisher 绑定 |
 
 ## 知识包维护
 
